@@ -2,7 +2,7 @@
  "week": "11月第五周（11.30–12.6）",
  "updated": "11.30",
  "judge_window": "11.30–12.6",
- "checked_at_all": "2026-11-30 09:37 抓取",
+ "checked_at_all": "2026-11-30 10:38 抓取",
  "sections": [
   {
    "brand": "小鹏",
@@ -38,7 +38,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.xiaopeng.com/finance.html",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "小鹏 官网实抓（requests），方案行数 29",
     "gap": ""
    },
@@ -95,7 +95,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.tesla.cn/financing-calculator",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "特斯拉 官网实抓（requests-api），方案行数 2；接口共 17 个产品，仅银行 0 息贷款/弹性贷款列入政策行（回租/直租按本周口径不展示）；标准贷款/弹性贷款年化利率 4.58%-5.19%，另有 0息回租 4 个、低息回租/直租 6 个（厦门天下达融资租赁股份有限公司、易鑫集团）；0息贷款接口支持 12-60 期，表内按 5 年（60 期）口径展示；年化费率接口未返回，沿用官网计算器口径；「特从容」为官网页面别名，接口名限时0息弹性贷款方案",
     "gap": ""
    },
@@ -139,7 +139,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.lixiang.com/help/loaninstruction.html",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "理想 官网实抓（requests），方案行数 22",
     "gap": ""
    },
@@ -237,7 +237,7 @@
    "verified": {
     "status": "checked",
     "url": "https://vomtools.nio.com/v2/config-table/financialScheme?wv=do",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "蔚来/乐道 移动端 H5 公开接口实抓（gateway-front-external.nio.com，requests 直连）：models 取车型、products 取产品与合作机构、loan-detail 取分段/单值年化；融资租赁类机构与政策按本周口径不展示。",
     "gap": ""
    },
@@ -285,7 +285,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.zeekrlife.com/finance/FinancialCalculator",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "极氪 官网实抓（requests-api），方案行数 3；直连官方金融接口逐车系核限时特惠/常规分期/尾款产品；7X 接口无在期方案；机构名单接口仅返回占位，以官网计算器为准",
     "gap": ""
    },
@@ -337,7 +337,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.xiaomiev.com/finance",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "小米 官网实抓（requests-api），方案行数 4",
     "gap": ""
    },
@@ -489,7 +489,7 @@
    "verified": {
     "status": "checked",
     "url": "https://hima.auto/financing-calculator/loaninstruction/",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "鸿蒙智行 官网实抓（requests），方案行数 28",
     "gap": ""
    },
@@ -574,7 +574,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.byd.com/cn/ocean-home/models/haibao/haibao-07-EV",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "比亚迪 官网实抓（headless），方案行数 13，活动期起始 11.1；已核 海豹07EV（海洋网）、元UP（王朝网 yuan-up 页）在期；腾势 官网实抓（requests），方案行数 2；已核 N9、Z9GT、Z9S、N8、N8L（闪充版/纯电版）、D9 在期（D9 路径更正为 D9-2.html）",
     "gap": ""
    },
@@ -634,7 +634,7 @@
    "verified": {
     "status": "checked",
     "url": "https://cn.leapmotor.com/A10.html",
-    "checked_at": "2026-11-30 09:33",
+    "checked_at": "2026-11-30 10:33",
     "note": "零跑 官网公开配置接口实抓（apptec getByCode，requests 直连）。官网当前仅 Lafa5、A10、B10 配置金融权益；A05、B01、D99、C16、C11、C10、D19 未配置金融礼（源站 RULES/EQUITY 均无数据）；官网未披露合作机构与精确年化，相关字段留空。",
     "gap": "官网仅主推车型披露金融礼，未披露合作机构与精确年化，相关字段留空，未补数。"
    },
@@ -659,7 +659,7 @@
    }
   }
  ],
- "digest_lead": "2026-11-30 09:37 独立抓取：0 个来源，金融数值无变化，仅更新时间戳",
+ "digest_lead": "2026-11-30 10:38 独立抓取：0 个来源，金融数值无变化，仅更新时间戳",
  "stats": {
   "checked": 9,
   "partial": 0,
