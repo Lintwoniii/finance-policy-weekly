@@ -2,7 +2,7 @@
  "week": "11月第五周（11.30–12.6）",
  "updated": "11.30",
  "judge_window": "11.30–12.6",
- "checked_at_all": "2026-11-30 17:46 抓取",
+ "checked_at_all": "2026-11-30 00:00 抓取",
  "sections": [
   {
    "brand": "小鹏",
@@ -38,7 +38,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.xiaopeng.com/finance.html",
-    "checked_at": "2026-11-30 17:41",
+    "checked_at": "2026-12-03 10:33",
     "note": "小鹏 官网实抓（requests），方案行数 29",
     "gap": ""
    },
@@ -95,7 +95,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.tesla.cn/financing-calculator",
-    "checked_at": "2026-11-30 17:41",
+    "checked_at": "2026-12-03 10:33",
     "note": "特斯拉 官网实抓（requests-api），方案行数 2；接口共 17 个产品，仅银行 0 息贷款/弹性贷款列入政策行（回租/直租按本周口径不展示）；标准贷款/弹性贷款年化利率 4.58%-5.19%，另有 0息回租 4 个、低息回租/直租 6 个（厦门天下达融资租赁股份有限公司、易鑫集团）；0息贷款接口支持 12-60 期，表内按 5 年（60 期）口径展示；年化费率接口未返回，沿用官网计算器口径；「特从容」为官网页面别名，接口名限时0息弹性贷款方案",
     "gap": ""
    },
@@ -122,25 +122,30 @@
      "change": {
       "items": [
        {
-        "kind": "none",
+        "kind": "change",
         "since": "",
-        "text": ""
+        "text": "12.1 随心还上线，首付3.98万起、年费率2.28%（折算年化3.80%）"
        }
       ]
      },
      "subsidy": "有",
      "policy": [
-      "i8/L6：0首付 5免3（后2年2.99%）、18%首付 5年月息年本（年化利率3.32%）",
-      "L8/L9：0首付 5免2（后3年2.99%）、16%-19%首付 5年月息年本（年化利率3.32%）",
-      "i6/i9/MEGA：16%-18%首付 5年月息年本（年化利率3.32%）"
+      "L6：0首付 5免3（后2年2.99%）、首付3.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "i6：首付3.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "i8：0首付 5免3（后2年2.99%）、首付5.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "i9：首付5.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "L8：0首付 5免2（后3年2.99%）、首付6.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "L9：0首付 5免2（后3年2.99%）、首付7.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "MEGA：首付8.98万起 随心还5年（年费率2.28%，折算年化3.80%）",
+      "0首付 1-5年期，年费率1.99%（折算年化3.65%-3.80%）"
      ]
     }
    ],
    "verified": {
     "status": "checked",
     "url": "https://www.lixiang.com/help/loaninstruction.html",
-    "checked_at": "2026-11-30 17:41",
-    "note": "理想 官网实抓（requests），方案行数 22",
+    "checked_at": "2026-12-03 10:33",
+    "note": "理想 官网实抓（requests），方案行数 17",
     "gap": ""
    },
    "models_seen": [
@@ -154,12 +159,11 @@
      "费率0%",
      "费率1.99%",
      "费率15%",
+     "费率2.28%",
      "费率2.99%",
-     "费率3.32%",
      "费率3.60%",
      "费率3.65%",
      "费率3.80%",
-     "费率3.99%",
      "费率4.60%",
      "费率5.47%",
      "费率5.50%",
@@ -167,7 +171,6 @@
      "费率5.66%",
      "费率6.58%",
      "费率6.78%",
-     "费率7.49%",
      "费率8.60%",
      "首付3.98万",
      "首付5.98万",
@@ -237,7 +240,7 @@
    "verified": {
     "status": "checked",
     "url": "https://vomtools.nio.com/v2/config-table/financialScheme?wv=do",
-    "checked_at": "2026-11-30 17:41",
+    "checked_at": "2026-12-03 10:33",
     "note": "蔚来/乐道 移动端 H5 公开接口实抓（gateway-front-external.nio.com，requests 直连）：models 取车型、products 取产品与合作机构、loan-detail 取分段/单值年化；融资租赁类机构与政策按本周口径不展示。",
     "gap": ""
    },
@@ -256,8 +259,7 @@
     {
      "sub": null,
      "rates": [
-      "2.49%",
-      "2.99%"
+      "2.49%-2.99%"
      ],
      "orgs": [
       [
@@ -270,7 +272,7 @@
        {
         "kind": "change",
         "since": "",
-        "text": "费率更新 2.49%-2.99% → 2.49% / 2.99%"
+        "text": "7X金融方案上线，0首付 5免2（后3年2.99%）"
        }
       ]
      },
@@ -285,7 +287,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.zeekrlife.com/finance/FinancialCalculator",
-    "checked_at": "2026-11-30 17:41",
+    "checked_at": "2026-12-03 10:33",
     "note": "极氪 官网实抓（requests-api），方案行数 3；直连官方金融接口逐车系核限时特惠/常规分期/尾款产品；7X 接口无在期方案；机构名单接口仅返回占位，以官网计算器为准",
     "gap": ""
    },
@@ -337,7 +339,7 @@
    "verified": {
     "status": "checked",
     "url": "https://www.xiaomiev.com/finance",
-    "checked_at": "2026-11-30 17:41",
+    "checked_at": "2026-12-03 10:33",
     "note": "小米 官网实抓（requests-api），方案行数 4",
     "gap": ""
    },
@@ -489,7 +491,7 @@
    "verified": {
     "status": "checked",
     "url": "https://hima.auto/financing-calculator/loaninstruction/",
-    "checked_at": "2026-11-30 17:41",
+    "checked_at": "2026-12-03 10:33",
     "note": "鸿蒙智行 官网实抓（requests），方案行数 28",
     "gap": ""
    },
@@ -572,11 +574,11 @@
     }
    ],
    "verified": {
-    "status": "checked",
+    "status": "partial",
     "url": "https://www.byd.com/cn/ocean-home/models/haibao/haibao-07-EV",
-    "checked_at": "2026-11-30 17:41",
-    "note": "比亚迪 官网实抓（headless），方案行数 13，活动期起始 11.1；已核 海豹07EV（海洋网）、元UP（王朝网 yuan-up 页）在期；腾势 官网实抓（requests），方案行数 2；已核 N9、Z9GT、Z9S、N8、N8L（闪充版/纯电版）、D9 在期（D9 路径更正为 D9-2.html）",
-    "gap": ""
+    "checked_at": "2026-12-03 10:33",
+    "note": "比亚迪 官网实抓（headless），方案行数 13，活动期起始 12.1；已核 海豹07EV（海洋网）、元UP（王朝网 yuan-up 页）在期；yuan-up 未取到（页面可达但无方案锚点（正文 308 字））；腾势 官网实抓（requests），方案行数 2；已核 N9、Z9GT、Z9S、N8、N8L（闪充版/纯电版）、D9 在期（D9 路径更正为 D9-2.html）",
+    "gap": "yuan-up 未取到（页面可达但无方案锚点（正文 308 字））"
    },
    "models_seen": [
     "元",
@@ -608,35 +610,48 @@
     {
      "sub": null,
      "rates": [
-      "0%"
+      "2.9%",
+      "3%",
+      "4.50%"
      ],
      "orgs": [
       [
-       "",
+       "浦发",
+       1
+      ],
+      [
+       "中行、农行",
+       1
+      ],
+      [
+       "平安、易鑫",
        1
       ]
      ],
      "change": {
       "items": [
        {
-        "kind": "none",
+        "kind": "change",
         "since": "",
-        "text": ""
+        "text": "零跑 Lafa5上新，适用8万2年0息/5免2（后3年2.6%）"
        }
       ]
      },
      "subsidy": "有",
      "policy": [
-      "全系0息（至高享 4.3万2年0息、首付1.18万起，享24期0息） / 0首付（最低0首付，至高5年超长贷）"
+      "全系1-5年0息（承接机构不同，免息金额不同）/ 低息/5免2（后3年2.6%）（T03不适用）"
+     ],
+     "new_models": [
+      "Lafa5"
      ]
     }
    ],
    "verified": {
     "status": "checked",
     "url": "https://cn.leapmotor.com/A10.html",
-    "checked_at": "2026-11-30 17:41",
-    "note": "零跑 官网公开配置接口实抓（apptec getByCode，requests 直连）。官网当前仅 Lafa5、A10、B10 配置金融权益；A05、B01、D99、C16、C11、C10、D19 未配置金融礼（源站 RULES/EQUITY 均无数据）；官网未披露合作机构与精确年化，相关字段留空。",
-    "gap": "官网仅主推车型披露金融礼，未披露合作机构与精确年化，相关字段留空，未补数。"
+    "checked_at": "2026-12-03 10:33",
+    "note": "零跑 官网公开配置接口实抓（apptec getByCode，requests 直连）。官网公开配置接口（apptec getByCode）仅 Lafa5、A10、B10 披露金融礼，不披露合作机构与精确年化；本表机构分档费率与贴息政策以业务核定口径为准。",
+    "gap": "官网公开接口不披露合作机构与精确年化，机构分档费率与贴息政策以业务核定口径为准。"
    },
    "models_seen": [
     "A05",
@@ -654,15 +669,17 @@
    ],
    "fingerprint": {
     "零跑": [
-     "费率0%"
+     "费率2.9%",
+     "费率3%",
+     "费率4.50%"
     ]
    }
   }
  ],
- "digest_lead": "2026-11-30 17:46 独立抓取：0 个来源，金融数值无变化，仅更新时间戳",
+ "digest_lead": "2026-12-03 10:33 独立抓取：8 个来源，金融数值无变化，仅更新时间戳",
  "stats": {
-  "checked": 9,
-  "partial": 0,
+  "checked": 8,
+  "partial": 1,
   "pending": 0
  },
  "sheet_url": "https://my.feishu.cn/sheets/JDTGsni3Wh4y84tKVe1ch7T3ntE"

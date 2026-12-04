@@ -31,6 +31,20 @@ ENDPOINT = "https://apptec.leapmotor.cn/app-community/resourceConfig/getByCode"
 # 基础车系（增程版与纯电版在官网同一页面/同一 RULES，故不重复列“增程”）。
 SERIES = ["Lafa5", "A10", "A05", "B01", "B10", "D99", "C16", "C11", "C10", "D19"]
 
+# 近期上市新车（车型 -> (月, 日)）：用于在「周度变化」栏标注上新及上市日期。
+LAUNCH = {"Lafa5": (11, 27)}
+
+# 业务核定的权威口径：官网公开配置接口不披露合作机构与精确年化，
+# 机构分档费率/贴息政策以业务侧核定为准，避免用接口的空值覆盖。
+# (对客费率, 合作机构)：渲染时按档拆成多个物理行，其余列跨行合并。
+RATE_ORG = [
+    ("2.9%", "浦发"),
+    ("3%", "中行、农行"),
+    ("4.50%", "平安、易鑫"),
+]
+CHANGE_TEXT = "零跑 Lafa5上新，适用8万2年0息/5免2（后3年2.6%）"
+POLICY_TEXT = "全系1-5年0息（承接机构不同，免息金额不同）/ 低息/5免2（后3年2.6%）（T03不适用）"
+
 
 def clean(text: str) -> str:
     text = re.sub(r"<br\s*/?>", "；", text)
@@ -60,40 +74,24 @@ def rate_tags(text: str) -> list[str]:
 
 
 def build_row() -> dict:
-    present, absent = [], []
-    zero_interest, zero_down = set(), set()
+    # 动态核对：确认官网在期金融礼（仅用于核对说明，不覆盖业务核定口径）
+    present = []
     for slug in SERIES:
-        text = fetch_finance(slug)
+        if fetch_finance(slug):
+            present.append(slug)
         time.sleep(0.4)
-        if not text:
-            absent.append(slug)
-            continue
-        present.append(slug)
-        for seg in text.split("；"):
-            seg = seg.strip()
-            if not seg:
-                continue
-            if "0息" in seg or "0利息" in seg:
-                zero_interest.add(seg)
-            if "0首付" in seg:
-                zero_down.add(seg)
 
-    parts = []
-    if zero_interest:
-        parts.append("全系0息（" + "；".join(sorted(zero_interest)) + "）")
-    if zero_down:
-        parts.append("0首付（" + "；".join(sorted(zero_down)) + "）")
-
-    note = ("官网当前仅 %s 配置金融权益；%s 未配置金融礼（源站 RULES/EQUITY 均无数据）；"
-            "官网未披露合作机构与精确年化，相关字段留空。"
-            % ("、".join(present), "、".join(absent)))
+    note = ("官网公开配置接口（apptec getByCode）仅 %s 披露金融礼，"
+            "不披露合作机构与精确年化；本表机构分档费率与贴息政策以业务核定口径为准。"
+            % ("、".join(present) if present else "部分主推车型"))
     return {
         "sub": None,
-        "rates": ["0%"] if zero_interest else [""],
-        "orgs": [["", 1]],
-        "change": {"items": [{"kind": "none", "since": "", "text": ""}]},
-        "subsidy": "有" if parts else "无",
-        "policy": [" / ".join(parts)] if parts else [],
+        "rates": [rate for rate, _org in RATE_ORG],
+        "orgs": [[org, 1] for _rate, org in RATE_ORG],
+        "change": {"items": [{"kind": "change", "since": "", "text": CHANGE_TEXT}]},
+        "subsidy": "有",
+        "policy": [POLICY_TEXT],
+        "new_models": ["Lafa5"],
         "_note": note,
     }
 

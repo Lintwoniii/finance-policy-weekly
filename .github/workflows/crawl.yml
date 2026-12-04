@@ -2,7 +2,7 @@ name: 友商金融政策周报
 
 on:
   schedule:
-    - cron: '0 1 * * 1'          # UTC 每周一 01:00 = 北京时间周一 09:00；其余时间不自动跑
+    - cron: '0 16 * * 0'         # UTC 周日 16:00 = 北京时间周一 00:00；其余时间不自动跑
   workflow_dispatch:
     inputs:
       mode:

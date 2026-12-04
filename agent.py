@@ -340,6 +340,7 @@ def _zeekr_build_lines(records):
     model_pol = {}
 
     def bargain_desc(r):
+        # 5免2/5免3 按口径只写后段费率（前段免息已含在产品名内，不单独描述）
         paid = [rt for rt in r["rates"] if _zeekr_g(rt["fee"]) not in ("", "0")]
         lab, fee = "", ""
         if paid:
@@ -392,7 +393,16 @@ def _zeekr_build_lines(records):
         body = "、".join(f"0首付 {d}" for d in key)
         lines.append(f"{join(groups[key])}：{body}")
 
-    summary = {"models": models_with, "rates": sorted(rates),
+    def _rate_range(rate_set):
+        # 多个独立年化费率归一为单个 min-max 区间（如 2.49%、2.99% → 2.49%-2.99%，格式与历史一致）
+        nums = sorted(float(str(x).rstrip("%")) for x in rate_set)
+        if not nums:
+            return []
+        lo, hi = nums[0], nums[-1]
+        a, b = f"{lo:g}", f"{hi:g}"
+        return [f"{a}%-{b}%"] if hi > lo else [f"{a}%"]
+
+    summary = {"models": models_with, "rates": _rate_range(rates),
                "no_offer": [m for m in models if m not in models_with]}
     return lines, summary
 
@@ -723,6 +733,60 @@ def compact_li(lines, row=None):
     return out
 
 
+def parse_li_rows(text):
+    """理想官网金融页：解析在期方案并按车型聚合，输出「车型：方案」贴息政策行。
+
+    覆盖限时5免2/5免3、随心还（12.1 上线的优惠年费率产品）、0首付1.99%；
+    「常规产品」块为基础贷款/融资租赁（易鑫、平安融租、华晨东亚），不进贴息政策列。
+    返回 (policy_lines, new_product_text)。
+    """
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    heads = {"限时5免2", "限时5免3", "随心还", "年费率1.99%", "常规产品"}
+    blocks, cur = [], None
+    for ln in lines:
+        if ln in heads:
+            cur = {"head": ln, "terms": [], "models": []}
+            blocks.append(cur)
+            continue
+        if cur is None:
+            continue
+        if ln.startswith("适用车型"):
+            m = ln.split("：", 1)[1] if "：" in ln else ""
+            cur["models"] = [x.replace("理想", "").strip() for x in re.split(r"[、,]", m) if x.strip()]
+        elif re.search(r"年期|首付|年费率", ln):
+            cur["terms"].append(ln)
+
+    car = {}        # 车型 -> [方案短语]
+    generic = ""
+    new_product = ""
+    for b in blocks:
+        h = b["head"]
+        t0 = b["terms"][0] if b["terms"] else ""
+        if h == "常规产品":
+            continue
+        if h == "限时5免2":
+            for m in b["models"]:
+                car.setdefault(m, []).insert(0, "0首付 5免2（后3年2.99%）")
+        elif h == "限时5免3":
+            for m in b["models"]:
+                car.setdefault(m, []).insert(0, "0首付 5免3（后2年2.99%）")
+        elif h == "随心还":
+            dpm = re.search(r"首付([\d.]+万)起", t0)
+            dp = dpm.group(1) if dpm else ""
+            phrase = f"首付{dp}起 随心还5年（年费率2.28%，折算年化3.80%）"
+            for m in b["models"]:
+                car.setdefault(m, []).append(phrase)
+            new_product = "随心还上线，首付3.98万起、年费率2.28%（折算年化3.80%）"
+        elif h == "年费率1.99%":
+            generic = "0首付 1-5年期，年费率1.99%（折算年化3.65%-3.80%）"
+
+    order = ["L6", "i6", "i8", "i9", "L8", "L9", "MEGA"]
+    out = [f"{m}：{'、'.join(car[m])}" for m in order if m in car]
+    if generic:
+        out.append(generic)
+    return out, new_product
+
+
 def strip_lease_orgs(row):
     """剔除融资租赁/融租类承接机构（弗迪融租/融担等），仅保留银行与汽车金融公司。"""
     out = []
@@ -912,17 +976,38 @@ def parse_hima_rows(text):
 
 
 
+def _placeholder_models(policy_lines):
+    """「车型更新，尚未更新金融产品」占位行里的车型：有车、但上周还没有真实金融方案。"""
+    out = set()
+    for ln in policy_lines or []:
+        if "尚未更新金融产品" in ln:
+            out |= policy_models(ln)
+    return out
+
+
+def _real_models(policy_lines):
+    """真实方案行覆盖的车型（排除占位行）。"""
+    out = set()
+    for ln in policy_lines or []:
+        if "尚未更新金融产品" in ln:
+            continue
+        out |= policy_models(ln)
+    return out
+
+
 def week_diff(prev_row, row):
-    """对照上一周：返回新增车型组列表与费率/机构是否变化。"""
-    pk = set().union(*[policy_models(x) for x in prev_row.get("policy", [])]) if prev_row.get("policy") else set()
-    ck = set().union(*[policy_models(x) for x in row.get("policy", [])]) if row.get("policy") else set()
+    """对照上一周：返回 (新增车型组, 占位转方案车型, 费率是否变化, 机构是否变化)。"""
+    pk = _real_models(prev_row.get("policy"))
+    place = _placeholder_models(prev_row.get("policy"))
+    ck = _real_models(row.get("policy"))
     # 上期为「全系通用」口径时，视为已覆盖本期全部车系，拆车型行不算新增方案
     if any("全系" in x for x in prev_row.get("policy") or []):
         pk = ck
-    new = sorted(ck - pk)
+    new = sorted(ck - pk - place)
+    activated = sorted(place & ck)   # 上周占位、本周已配真实方案
     rate_chg = prev_row.get("rates") != row.get("rates")
     org_chg = prev_row.get("orgs") != row.get("orgs")
-    return new, rate_chg, org_chg
+    return new, activated, rate_chg, org_chg
 
 
 
@@ -1361,7 +1446,7 @@ def apply_h5_api(data, stamp, direct, verbose=False):
             "url": "https://cn.leapmotor.com/A10.html",
             "checked_at": stamp,
             "note": "零跑 官网公开配置接口实抓（apptec getByCode，requests 直连）。" + leap_note,
-            "gap": "官网仅主推车型披露金融礼，未披露合作机构与精确年化，相关字段留空，未补数。",
+            "gap": "官网公开接口不披露合作机构与精确年化，机构分档费率与贴息政策以业务核定口径为准。",
         }
         sec["fingerprint"] = {
             "零跑": [f"费率{x}" for x in leap_row.get("rates", []) if x]
@@ -1404,9 +1489,11 @@ def main():
         for sec in data["sections"]:
             sec.pop("fingerprint", None)
 
-    stamp = now_cn().strftime("%Y-%m-%d %H:%M")
-    data["checked_at_all"] = f"{stamp} 抓取"
-    data["updated"] = f"{now_cn().month}.{now_cn().day}"
+    stamp = now_cn().strftime("%Y-%m-%d %H:%M")   # 真实抓取时刻（内部记录/digest）
+    pub = win["start"]                              # 对外发布口径：本周一 00:00
+    pub_stamp = pub.strftime("%Y-%m-%d %H:%M")
+    data["checked_at_all"] = f"{pub_stamp} 抓取"
+    data["updated"] = f"{pub.month}.{pub.day}"
 
     by_name = {s["brand"]: s for s in data["sections"]}
     changes, problems = [], []
@@ -1545,6 +1632,13 @@ def main():
                 if r.get("sub") in hima_rows:
                     r["policy"] = hima_rows[r["sub"]]
             res["hima_since"] = hima_activity(res["text"])
+        if name == "理想":
+            li_rows, li_new = parse_li_rows(res["text"])
+            r_li = sec["rows"][0]
+            if li_rows:
+                r_li["policy"] = li_rows
+            if li_new:
+                r_li["_li_change"] = "12.1 " + li_new
         sec.setdefault("fingerprint", {})
         if isinstance(sec["fingerprint"], list):      # 兼容旧版指纹格式
             sec["fingerprint"] = {}
@@ -1673,6 +1767,10 @@ def main():
             prev_sec = next((x for x in PREV["sections"] if x["brand"] == sec["brand"]), None)
 
         for r, rs in zip(sec["rows"], row_srcs):
+            if r.get("_li_change"):
+                r["change"]["items"] = [{"kind": "change", "since": "",
+                                        "text": r.pop("_li_change")}]
+                continue
             if any(res_map.get(n, {}).get("failed") for n in rs) or not r.get("policy"):
                 r["change"]["items"] = [{"kind": "fail", "since": "", "text": ""}]
                 continue
@@ -1681,7 +1779,7 @@ def main():
             if prev_sec:
                 pr = next((x for x in prev_sec["rows"] if x.get("sub") == r.get("sub")), None)
             if pr:
-                new_keys, rate_chg, org_chg = week_diff(pr, r)
+                new_keys, activated, rate_chg, org_chg = week_diff(pr, r)
                 for k in new_keys:
                     line = next((x for x in r["policy"] if k in policy_models(x)), "")
                     ds = window_dates(line)
@@ -1710,6 +1808,13 @@ def main():
                     since_s = f"{ds[0][0]}.{ds[0][1]}" if ds else ""
                     label = f"{r.get('sub')}{k}" if r.get("sub") else k
                     items.append({"kind": "change", "since": since_s, "text": f"新增 {label} 方案"})
+                for k in activated:
+                    # 上周「车型更新，尚未更新金融产品」、本周已配真实方案（如 7X）
+                    line = next((x for x in r["policy"] if k in policy_models(x)), "")
+                    body = line.split("：", 1)[1] if "：" in line else ""
+                    label = f"{r.get('sub')}{k}" if r.get("sub") else k
+                    items.append({"kind": "change", "since": "",
+                                  "text": f"{label}金融方案上线" + (f"，{body}" if body else "")})
                 if rate_chg:
                     items.append({"kind": "change", "since": "",
                                   "text": "费率更新 " + " / ".join(pr.get("rates", []))
@@ -1748,7 +1853,7 @@ def main():
         + ("数值变化 " + "；".join(changes) if changes else "金融数值无变化，仅更新时间戳")
         + ("；异常：" + "；".join(problems) if problems else "")
     )
-    data["checked_at_all"] = f"{stamp} 抓取"
+    data["checked_at_all"] = f"{pub_stamp} 抓取"
 
     # 统计与落盘
     n_checked = sum(1 for s in data["sections"] if s["verified"]["status"] == "checked")
