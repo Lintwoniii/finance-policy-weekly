@@ -9,6 +9,7 @@
 一个逻辑 row 若含多个费率/机构（如零跑按机构分档），拆成多个物理行，
 变化/贴息/政策列在首行按物理行数跨行合并。
 """
+import difflib
 import re
 from html import escape
 
@@ -183,22 +184,64 @@ def _change_html(r):
         else:
             chg.append('<span class="ctag">上周</span>')
         if text:
-            # 本周真实变化（new/change）的文案统一加粗下划线，不再依赖“上新”关键词
-            tcls = "ctext new-car" if k in ("new", "change") else "ctext"
-            chg.append(f'<span class="{tcls}">{key(text)}</span>')
+            # 变化栏只保留橙色“变化”标签，文案本身不加粗下划线；强调落在「贴息政策」列的更新片段
+            chg.append(f'<span class="ctext">{key(text)}</span>')
         if since:
             chg.append(f'<span class="chg-sub">起 {esc(since)}</span>')
     return "".join(chg)
 
 
-def render_html(data):
+# 政策列“本周更新片段”高亮：只高亮含方案信号的新增/替换文本，过滤标点碎片
+_HL_SIGNAL = re.compile(r"[\d]|息|免|费率|首付|尾款|贴息|月供|年本")
+
+
+def _hl_segments(old_body, new_body):
+    """对同一车型组的上周/本周政策正文做字符级 diff，返回 [(text, highlight)]。"""
+    sm = difflib.SequenceMatcher(None, old_body or "", new_body or "", autojunk=False)
+    segs = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        txt = new_body[j1:j2]
+        if not txt:
+            continue
+        if tag == "equal":
+            segs.append((txt, False))
+        else:
+            stripped = txt.strip()
+            hl = len(stripped) >= 2 and bool(_HL_SIGNAL.search(stripped))
+            segs.append((txt, hl))
+    return segs
+
+
+_HL_RATIO = 0.6
+
+
+def _best_old_line(line, old_policy):
+    """在上周同 row 政策行中选相似度最高的一行，返回 (old_line, ratio)。"""
+    if not old_policy:
+        return None, 0.0
+    best, best_ratio = None, 0.0
+    for ol in old_policy:
+        ratio = difflib.SequenceMatcher(None, line, ol, autojunk=False).ratio()
+        if ratio > best_ratio:
+            best, best_ratio = ol, ratio
+    return best, best_ratio
+
+
+def render_html(data, prev_data=None):
     rows_html = []
     sections = data["sections"]
+    has_prev = prev_data is not None
 
     sheet_url = (data.get("sheet_url") or "").strip()
     sheet_btn = ('<a class="sheet-btn" href="%s" target="_blank" rel="noopener">在飞书表格中打开</a>' % esc(sheet_url)) if sheet_url else ""
 
     for sec in sections:
+        prev_sec = next((s for s in (prev_data or {}).get("sections", [])
+                         if s["brand"] == sec["brand"]), None)
+        prev_rows = {}
+        if prev_sec:
+            for pr in prev_sec.get("rows", []):
+                prev_rows[(pr.get("sub") or "")] = pr
         blocks = []
         total_span = 0
         for r in sec["rows"]:
@@ -210,6 +253,8 @@ def render_html(data):
         first_phys = True
         for r, rates, org_lines, n in blocks:
             new_models = r.get("new_models") or []
+            pr = prev_rows.get((r.get("sub") or "")) if has_prev else None
+            old_policy = (pr or {}).get("policy") if pr else None
             _ms = (r.get("sub") or "").strip()
             m_sub = f'<span class="m-sub">{esc(_ms)}</span>' if (_ms and _ms != sec["brand"]) else ""
             for k in range(n):
@@ -246,11 +291,25 @@ def render_html(data):
 
                     def render_p(line):
                         hit = any(m and m in line for m in new_models)
-                        cls = "p-line new-car" if hit else "p-line"
-                        if "：" not in line:
-                            return f'<span class="{cls}">{key(line)}</span>'
-                        head, sep, body = line.partition("：")
-                        return f'<span class="{cls}">{esc(head)}{sep}{key(body)}</span>'
+                        old_line, ratio = (_best_old_line(line, old_policy) if has_prev else (None, 0.0))
+                        # 上周该 row 无政策（新出现）或相似度低（整行替换/贴息下架为“无贴息政策”）→ 整行强调
+                        whole_new = has_prev and not old_policy
+                        replaced = has_prev and bool(old_policy) and ratio < _HL_RATIO
+                        cls = "p-line new-car" if (hit or whole_new or replaced) else "p-line"
+                        if "：" in line:
+                            head, sep, cmp_new = line.partition("：")
+                            head_html = esc(head) + sep
+                        else:
+                            head_html, cmp_new = "", line
+                        if not has_prev or whole_new or replaced or old_line is None:
+                            return f'<span class="{cls}">{head_html}{key(cmp_new)}</span>'
+                        # 同行演进（追加/局部修改）：字符级 diff，仅高亮新增/替换的方案片段
+                        old_cmp = old_line.partition("：")[2] if "：" in old_line else old_line
+                        body_html = ""
+                        for txt, hl in _hl_segments(old_cmp, cmp_new):
+                            piece = key(txt)
+                            body_html += f'<span class="new-car">{piece}</span>' if hl else piece
+                        return f'<span class="{cls}">{head_html}{body_html}</span>'
 
                     tds.append(
                         f'<td class="c-policy"{rs} data-label="贴息政策">'

@@ -1930,7 +1930,7 @@ def main():
             pass
 
     from render import render_html
-    html = render_html(data)
+    html = render_html(data, PREV)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / "友商金融政策动态-周报表.html"
     out.write_text(html, encoding="utf-8")
