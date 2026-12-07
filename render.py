@@ -183,7 +183,8 @@ def _change_html(r):
         else:
             chg.append('<span class="ctag">上周</span>')
         if text:
-            tcls = "ctext new-car" if "上新" in text else "ctext"
+            # 本周真实变化（new/change）的文案统一加粗下划线，不再依赖“上新”关键词
+            tcls = "ctext new-car" if k in ("new", "change") else "ctext"
             chg.append(f'<span class="{tcls}">{key(text)}</span>')
         if since:
             chg.append(f'<span class="chg-sub">起 {esc(since)}</span>')
