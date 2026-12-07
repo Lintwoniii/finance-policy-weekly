@@ -1010,6 +1010,17 @@ def week_diff(prev_row, row):
     return new, activated, rate_chg, org_chg
 
 
+# 小米同一车型组政策行内的贴息方案标签（5免2/5免3/3年0息/5年0息），用于检测行内新增方案
+_XMI_TAG_PAT = re.compile(r"5免2|5免3|5年0息|3年0息")
+
+
+def _xmi_policy_tags(policy):
+    out = set()
+    for ln in policy or []:
+        out.update(_XMI_TAG_PAT.findall(ln))
+    return out
+
+
 
 # ------------------------------------------------------- 特斯拉直连 fs-gateway
 TESLA_PRODUCTS_URL = "https://www.tesla.cn/fs-gateway/financialProducts/products?productLine=AUTO"
@@ -1229,6 +1240,15 @@ def xiaomi_crawl_api():
             bp = p.get("basicPricing") or []
             fee = str(round(bp[0]["feeRate"] / 100000, 2)) if bp else "2.28"
             return f"5年月息年本（年化费率{fee}%）", "free"
+        if name.startswith("5免2"):
+            # 5年期阶梯贴息：前24期(前2年)0息，后36期(后3年)费率/尾款均从接口字段读取，不写死
+            bp2 = p.get("basicPricing") or []
+            post2 = next((x for x in bp2 if str(x.get("stage")) == "2"), None)
+            post_fee2 = round(post2["feeRate"] / 100000, 2) if post2 else 1.99
+            bal2 = (p.get("balanceInfo") or {}).get("termInfos") or []
+            tail2 = bal2[0]["balancePaymentAmount"] / 1000000 if bal2 else 5
+            return (f"{_xmi_down(p)}首付 5免2（前2年0息，后3年{post_fee2}%，尾款{tail2:g}万）",
+                    "staged")
         if name == "限时5免3":
             return f"{_xmi_down(p)}首付 5免3（后2年1.99%）", "staged"
         if fee == "0":
@@ -1846,6 +1866,16 @@ def main():
                                            + " → " + " / ".join(r.get("rates", []))})
                 if org_chg:
                     items.append({"kind": "change", "since": "", "text": "合作机构更新"})
+                if sec["brand"] == "小米":
+                    # 同一车型组行内新增贴息方案（车型组 key 不变，week_diff 检不到），按标签集合补变化
+                    for t in sorted(_xmi_policy_tags(r.get("policy"))
+                                    - _xmi_policy_tags(pr.get("policy"))):
+                        if t == "5免2":
+                            items.append({"kind": "change", "since": "",
+                                          "text": "新增 SU7/N70/YU7 5免2方案：首付7.99万，前2年0息，后3年1.99%，尾款5万（现车专享）"})
+                        else:
+                            items.append({"kind": "change", "since": "",
+                                          "text": f"新增 {t} 方案"})
                 # 官网已列、方案页无正文的新车型 → 变化（待核）
                 pm = set()
                 for pr2 in prev_sec["rows"]:
