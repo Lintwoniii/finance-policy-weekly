@@ -253,6 +253,8 @@ def render_html(data, prev_data=None):
         first_phys = True
         for r, rates, org_lines, n in blocks:
             new_models = r.get("new_models") or []
+            row_has_change = any(it.get("kind") in ("new", "change")
+                                 for it in (r.get("change") or {}).get("items", []))
             pr = prev_rows.get((r.get("sub") or "")) if has_prev else None
             old_policy = (pr or {}).get("policy") if pr else None
             _ms = (r.get("sub") or "").strip()
@@ -291,17 +293,19 @@ def render_html(data, prev_data=None):
 
                     def render_p(line):
                         hit = any(m and m in line for m in new_models)
-                        old_line, ratio = (_best_old_line(line, old_policy) if has_prev else (None, 0.0))
+                        # 政策列周对周高亮只用于本周真实变化（new/change）；延续行即使做了排版合并也不高亮
+                        allow_diff = has_prev and row_has_change
+                        old_line, ratio = (_best_old_line(line, old_policy) if allow_diff else (None, 0.0))
                         # 上周该 row 无政策（新出现）或相似度低（整行替换/贴息下架为“无贴息政策”）→ 整行强调
-                        whole_new = has_prev and not old_policy
-                        replaced = has_prev and bool(old_policy) and ratio < _HL_RATIO
+                        whole_new = allow_diff and not old_policy
+                        replaced = allow_diff and bool(old_policy) and ratio < _HL_RATIO
                         cls = "p-line new-car" if (hit or whole_new or replaced) else "p-line"
                         if "：" in line:
                             head, sep, cmp_new = line.partition("：")
                             head_html = esc(head) + sep
                         else:
                             head_html, cmp_new = "", line
-                        if not has_prev or whole_new or replaced or old_line is None:
+                        if not allow_diff or whole_new or replaced or old_line is None:
                             return f'<span class="{cls}">{head_html}{key(cmp_new)}</span>'
                         # 同行演进（追加/局部修改）：字符级 diff，仅高亮新增/替换的方案片段
                         old_cmp = old_line.partition("：")[2] if "：" in old_line else old_line

@@ -734,10 +734,12 @@ def compact_li(lines, row=None):
 
 
 def parse_li_rows(text):
-    """理想官网金融页：解析在期方案并按车型聚合，输出「车型：方案」贴息政策行。
+    """理想官网金融页：按「车型组」聚合，输出「车型1/车型2：方案1、方案2」贴息政策行。
 
-    覆盖限时5免2/5免3、随心还（12.1 上线的优惠年费率产品）、0首付1.99%；
-    「常规产品」块为基础贷款/融资租赁（易鑫、平安融租、华晨东亚），不进贴息政策列。
+    版式对齐人工周报：把适用方案集合相同的车型归为一组（组内车型用 / 连接），
+    每组一行、组后冒号并列该组全部方案；随心还按官网首付金额档逐车标注（不臆造首付比例）。
+    分组：5免2 组（L8/L9）→ 5免3 组（i8/L6）→ 无5免但有随心还组（i6/i9/MEGA）→ 通用1.99%。
+    「常规产品」块为基础贷款/融资租赁（易鑫、平安融租），不进贴息政策列。
     返回 (policy_lines, new_product_text)。
     """
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
@@ -756,32 +758,64 @@ def parse_li_rows(text):
         elif re.search(r"年期|首付|年费率", ln):
             cur["terms"].append(ln)
 
-    car = {}        # 车型 -> [方案短语]
+    wm2, wm3 = [], []                 # 5免2 / 5免3 适用车型（保序去重）
+    suixin_dp = {}                    # 车型 -> 随心还首付金额（万）
     generic = ""
     new_product = ""
+
+    def add_models(store, models):
+        for m in models:
+            if m not in store:
+                store.append(m)
+
     for b in blocks:
         h = b["head"]
         t0 = b["terms"][0] if b["terms"] else ""
         if h == "常规产品":
             continue
         if h == "限时5免2":
-            for m in b["models"]:
-                car.setdefault(m, []).insert(0, "0首付 5免2（后3年2.99%）")
+            add_models(wm2, b["models"])
         elif h == "限时5免3":
-            for m in b["models"]:
-                car.setdefault(m, []).insert(0, "0首付 5免3（后2年2.99%）")
+            add_models(wm3, b["models"])
         elif h == "随心还":
             dpm = re.search(r"首付([\d.]+万)起", t0)
             dp = dpm.group(1) if dpm else ""
-            phrase = f"首付{dp}起 随心还5年（年费率2.28%，折算年化3.80%）"
             for m in b["models"]:
-                car.setdefault(m, []).append(phrase)
+                suixin_dp.setdefault(m, dp)
             new_product = "随心还上线，首付3.98万起、年费率2.28%（折算年化3.80%）"
         elif h == "年费率1.99%":
             generic = "0首付 1-5年期，年费率1.99%（折算年化3.65%-3.80%）"
 
-    order = ["L6", "i6", "i8", "i9", "L8", "L9", "MEGA"]
-    out = [f"{m}：{'、'.join(car[m])}" for m in order if m in car]
+    def suixin_phrase(models):
+        """组内随心还方案：按组内车型顺序逐车标注首付金额（官网原始档）。"""
+        parts = []
+        for m in models:
+            dp = suixin_dp.get(m, "")
+            if dp:
+                parts.append(f"{m}首付{dp}起")
+        if not parts:
+            return ""
+        return "随心还5年（" + "、".join(parts) + "，年费率2.28%，折算年化3.80%）"
+
+    def group_line(models, wm_phrase):
+        plans = []
+        if wm_phrase:
+            plans.append(wm_phrase)
+        sx = suixin_phrase(models)
+        if sx:
+            plans.append(sx)
+        return f"{'/'.join(models)}：" + "；".join(plans)
+
+    out = []
+    if wm2:
+        out.append(group_line(wm2, "0首付 5免2（后3年2.99%）"))
+    if wm3:
+        out.append(group_line(wm3, "0首付 5免3（后2年2.99%）"))
+    # 无 5免、但有随心还的车型（按官网随心还块出现顺序保序）
+    wm_all = set(wm2) | set(wm3)
+    rest = [m for m in suixin_dp if m not in wm_all]
+    if rest:
+        out.append(group_line(rest, ""))
     if generic:
         out.append(generic)
     return out, new_product
