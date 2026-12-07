@@ -1719,6 +1719,22 @@ def main():
     for sec in data["sections"]:
         srcs = [n for n in names if SECTION_OF.get(n) == sec["brand"]]
         if not srcs:
+            # API 直连接管品牌（蔚来/乐道/零跑）：旧网页抓取名单为空，下方汇总与周对比循环会被跳过。
+            # 这里补做周对周差分：本周政策/费率/机构与上周完全一致时，把接口或核定文案里写死的
+            # “上新/上线”降级为延续，避免同一事件跨周重复标“变化”；若有实质差异则保留接口文案。
+            if PREV:
+                prev_sec_api = next((x for x in PREV["sections"] if x["brand"] == sec["brand"]), None)
+                if prev_sec_api:
+                    for r in sec["rows"]:
+                        pr = next((x for x in prev_sec_api["rows"]
+                                   if (x.get("sub") or "") == (r.get("sub") or "")), None)
+                        if not pr:
+                            continue
+                        same = (r.get("policy") == pr.get("policy")
+                                and r.get("rates") == pr.get("rates")
+                                and r.get("orgs") == pr.get("orgs"))
+                        if same:
+                            r["change"]["items"] = [{"kind": "none", "since": "", "text": ""}]
             continue
         notes, gaps, urls, sts = [], [], [], []
         for n in srcs:
@@ -1768,12 +1784,21 @@ def main():
 
         for r, rs in zip(sec["rows"], row_srcs):
             if r.get("_li_change"):
-                r["change"]["items"] = [{"kind": "change", "since": "",
-                                        "text": r.pop("_li_change")}]
+                li_text = r.pop("_li_change")
+                # 跨周衰减：上周政策已含同名「随心还」产品 → 本周延续，不重复标“上线”
+                prev_li = next((x for x in (prev_sec["rows"] if prev_sec else [])
+                                if (x.get("sub") or "") == (r.get("sub") or "")), None)
+                li_already = bool(prev_li and "随心还" in " ".join(prev_li.get("policy") or []))
+                if li_already:
+                    r["change"]["items"] = [{"kind": "none", "since": "", "text": ""}]
+                else:
+                    r["change"]["items"] = [{"kind": "change", "since": "", "text": li_text}]
                 continue
-            if any(res_map.get(n, {}).get("failed") for n in rs) or not r.get("policy"):
+            if any(res_map.get(n, {}).get("failed") for n in rs):
                 r["change"]["items"] = [{"kind": "fail", "since": "", "text": ""}]
                 continue
+            # 来源抓取成功但本周无政策行（如贴息方案下架、仅剩常规低息/租赁）：不判“无法爬取”，
+            # 继续走周对比；无新增/费率/机构变化时落为延续，政策列由基线或人工补“无贴息政策”。
             items = []
             pr = None
             if prev_sec:
