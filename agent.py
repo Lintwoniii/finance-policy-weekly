@@ -21,6 +21,7 @@
    提示人工确认表述；这样表格永远有官网证据、不会被脚本臆造。
 """
 import argparse
+import copy
 import json
 import re
 import sys
@@ -1531,6 +1532,8 @@ def main():
 
     # 数据文件：有则用，无则由上一周/基线复制
     data = load_json(data_path)
+    # 周内重抓保护：留存本周旧文件，供重抓后继承已核定的变化标记与全款字段
+    SAME_WEEK = copy.deepcopy(data) if data else None
     if not data:
         prev = sorted(DATA_DIR.glob("*.json"))
         base = load_json(prev[-1]) if prev else load_json(BASE / "baseline.json")
@@ -1954,6 +1957,27 @@ def main():
 
     if args.render_only:
         pass
+
+    # 周内重抓保护：政策行与本周旧文件一致时，继承旧文件已核定的变化标记（含人工补记的
+    # 上新/方案新增，爬虫周差分检不到这些）与全款权益字段，避免定时重抓把标记洗成“延续”。
+    if not args.render_only and SAME_WEEK and SAME_WEEK.get("week") == data.get("week"):
+        for sec in data["sections"]:
+            sw = next((x for x in SAME_WEEK["sections"] if x["brand"] == sec["brand"]), None)
+            if not sw:
+                continue
+            for i, r in enumerate(sec["rows"]):
+                cand = sw["rows"][i] if i < len(sw["rows"]) and (sw["rows"][i].get("sub") or "") == (r.get("sub") or "") else None
+                if cand is None:
+                    cand = next((x for x in sw["rows"] if (x.get("sub") or "") == (r.get("sub") or "")), None)
+                if not cand:
+                    continue
+                if (r.get("policy") or []) == (cand.get("policy") or []):
+                    r["change"] = copy.deepcopy(cand.get("change") or r.get("change"))
+                    if cand.get("new_models"):
+                        r["new_models"] = list(cand["new_models"])
+                for fld in ("fullpay", "fullpay_exclusive"):
+                    if cand.get(fld) and not r.get(fld):
+                        r[fld] = cand[fld]
 
     # 飞书在线表格链接（仓库内 sheet_link.json，仅存分享 URL）
     sheet_link = BASE / "sheet_link.json"
