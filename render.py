@@ -304,11 +304,18 @@ def render_html(data, prev_data=None):
                             head, sep, cmp_new = line.partition("：")
                             head_html = esc(head) + sep
                         else:
-                            head_html, cmp_new = "", line
+                            head, sep, cmp_new = "", "", line
+                            head_html = ""
                         if not allow_diff or whole_new or replaced or old_line is None:
                             return f'<span class="{cls}">{head_html}{key(cmp_new)}</span>'
                         # 同行演进（追加/局部修改）：字符级 diff，仅高亮新增/替换的方案片段
                         old_cmp = old_line.partition("：")[2] if "：" in old_line else old_line
+                        old_head = old_line.partition("：")[0] if "：" in old_line else ""
+                        # 头部车型名单也参与 diff：新增适用车型（如 007 并入 9X 的 5免3 组）在政策列高亮
+                        head_html = ""
+                        for txt, hl in _hl_segments(old_head, head):
+                            head_html += (f'<span class="new-car">{esc(txt)}</span>' if hl else esc(txt))
+                        head_html += sep
                         body_html = ""
                         for txt, hl in _hl_segments(old_cmp, cmp_new):
                             piece = key(txt)
