@@ -658,6 +658,18 @@ def tokens(b):
     return list(dict.fromkeys(out))
 
 
+def policy_sig(policy):
+    # 按“车型头 → 数字要点集合”归一，人工精修措辞与爬虫通用措辞数字一致即视为同政策
+    sig = []
+    for ln in policy or []:
+        if "：" not in ln:
+            sig.append(ln.strip())
+            continue
+        h, b = ln.split("：", 1)
+        sig.append((re.sub(r"（[^）]*）", "", h).strip(), sorted(tokens(b))))
+    return sorted(sig, key=lambda x: x[0] if isinstance(x, tuple) else x)
+
+
 def norm_body(body):
     body = body.replace("&NoBreak;", "").replace("\u00a0", "")
     body = re.sub(r"\s+", " ", body)
@@ -1947,13 +1959,11 @@ def main():
     )
     data["checked_at_all"] = f"{pub_stamp} 抓取"
 
-    # 统计与落盘
+    # 统计（落盘移到周内重抓保护之后，确保继承到的人工字段写入磁盘）
     n_checked = sum(1 for s in data["sections"] if s["verified"]["status"] == "checked")
     n_partial = sum(1 for s in data["sections"] if s["verified"]["status"] == "partial")
     n_pending = sum(1 for s in data["sections"] if s["verified"]["status"] == "pending")
     data["stats"] = {"checked": n_checked, "partial": n_partial, "pending": n_pending}
-    save_json(data_path, data)
-    print(f"JSON  {data_path.relative_to(BASE)}  checked {n_checked} / partial {n_partial} / pending {n_pending}")
 
     if args.render_only:
         pass
@@ -1971,13 +1981,21 @@ def main():
                     cand = next((x for x in sw["rows"] if (x.get("sub") or "") == (r.get("sub") or "")), None)
                 if not cand:
                     continue
-                if (r.get("policy") or []) == (cand.get("policy") or []):
+                same_policy = (r.get("policy") or []) == (cand.get("policy") or [])
+                if not same_policy and policy_sig(r.get("policy")) == policy_sig(cand.get("policy")):
+                    # 数字要点完全一致：保留人工核定的政策措辞，再继承变化标记
+                    r["policy"] = copy.deepcopy(cand.get("policy"))
+                    same_policy = True
+                if same_policy:
                     r["change"] = copy.deepcopy(cand.get("change") or r.get("change"))
                     if cand.get("new_models"):
                         r["new_models"] = list(cand["new_models"])
                 for fld in ("fullpay", "fullpay_exclusive"):
                     if cand.get(fld) and not r.get(fld):
                         r[fld] = cand[fld]
+
+    save_json(data_path, data)
+    print(f"JSON  {data_path.relative_to(BASE)}  checked {n_checked} / partial {n_partial} / pending {n_pending}")
 
     # 飞书在线表格链接（仓库内 sheet_link.json，仅存分享 URL）
     sheet_link = BASE / "sheet_link.json"
