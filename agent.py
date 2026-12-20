@@ -1994,6 +1994,22 @@ def main():
                     if cand.get(fld) and not r.get(fld):
                         r[fld] = cand[fld]
 
+    # 全款字段兜底：任何抓取路径（H5 接口接管、新车周首抓、render-only）都不得洗掉已核定的人工字段
+    for _src in (SAME_WEEK, PREV):
+        if not _src or not _src.get("sections"):
+            continue
+        for sec in data["sections"]:
+            s2 = next((x for x in _src["sections"] if x.get("brand") == sec["brand"]), None)
+            if not s2:
+                continue
+            for r in sec["rows"]:
+                c = next((x for x in s2["rows"] if (x.get("sub") or "") == (r.get("sub") or "")), None)
+                if not c:
+                    continue
+                for fld in ("fullpay", "fullpay_exclusive"):
+                    if c.get(fld) and not r.get(fld):
+                        r[fld] = c[fld]
+
     save_json(data_path, data)
     print(f"JSON  {data_path.relative_to(BASE)}  checked {n_checked} / partial {n_partial} / pending {n_pending}")
 
