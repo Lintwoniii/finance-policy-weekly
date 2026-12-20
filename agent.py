@@ -1952,12 +1952,13 @@ def main():
                 kept.append(it)
             r["change"]["items"] = kept or [{"kind": "none", "since": "", "text": ""}]
 
-    data["digest_lead"] = (
-        f"{stamp} 独立抓取：{len(names)} 个来源，"
-        + ("数值变化 " + "；".join(changes) if changes else "金融数值无变化，仅更新时间戳")
-        + ("；异常：" + "；".join(problems) if problems else "")
-    )
-    data["checked_at_all"] = f"{pub_stamp} 抓取"
+    if not args.render_only:
+        data["digest_lead"] = (
+            f"{stamp} 独立抓取：{len(names)} 个来源，"
+            + ("数值变化 " + "；".join(changes) if changes else "金融数值无变化，仅更新时间戳")
+            + ("；异常：" + "；".join(problems) if problems else "")
+        )
+        data["checked_at_all"] = f"{pub_stamp} 抓取"
 
     # 统计（落盘移到周内重抓保护之后，确保继承到的人工字段写入磁盘）
     n_checked = sum(1 for s in data["sections"] if s["verified"]["status"] == "checked")
