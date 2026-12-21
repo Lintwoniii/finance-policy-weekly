@@ -1803,7 +1803,9 @@ def main():
                                 and r.get("rates") == pr.get("rates")
                                 and r.get("orgs") == pr.get("orgs"))
                         if same:
-                            r["change"]["items"] = [{"kind": "none", "since": "", "text": ""}]
+                            # 人工核定的新车上市标记（backfill）保留，仅把接口/自动产生的跨周重复标记降级为延续
+                            manual = [it for it in r["change"]["items"] if it.get("kind") == "backfill"]
+                            r["change"]["items"] = manual or [{"kind": "none", "since": "", "text": ""}]
             continue
         notes, gaps, urls, sts = [], [], [], []
         for n in srcs:
