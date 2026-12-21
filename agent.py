@@ -119,17 +119,23 @@ def now_cn():
 
 
 def norm_req():
-    """当前周窗口（周一至周日，Asia/Shanghai）。"""
+    """本次周报窗口（上周二至本周一，Asia/Shanghai）。
+
+    周一抓取时，窗口覆盖上一次抓取（上周一）之后到本次抓取之间的完整 7 天：
+    上周二 00:00 至本周一 00:00；monday 单独作为抓取/对外发布日。
+    """
     today = now_cn()
-    monday = today - timedelta(days=today.weekday())
-    start = monday.replace(hour=0, minute=0, second=0, microsecond=0)
-    end = start + timedelta(days=6)
-    iso = start.isocalendar()
+    monday = (today - timedelta(days=today.weekday())).replace(
+        hour=0, minute=0, second=0, microsecond=0)   # 本周一（抓取/发布日）
+    start = monday - timedelta(days=6)               # 上周二（窗口起点）
+    end = monday                                     # 本周一（窗口终点）
+    iso = monday.isocalendar()
     return {
         "year": iso.year,
         "week": iso.week,
         "start": start,
         "end": end,
+        "monday": monday,
         "label": f"{start.month}月第{'一二三四五'[max(0, (start.day - 1) // 7)]}周"
                  f"（{start.month}.{start.day}–{end.month}.{end.day}）",
         "judge": f"{start.month}.{start.day}–{end.month}.{end.day}",
@@ -1521,6 +1527,46 @@ def apply_h5_api(data, stamp, direct, verbose=False):
         log("H5 接口接管：零跑", verbose)
 
 
+def protect_fullpay(data, same_week, prev):
+    """人工锁定全款字段保护。
+
+    fullpay_locked 的人工核定版在任何抓取路径（H5 接口接管、新周首抓、render-only 等）
+    下都不被覆盖；爬虫若抓到不同文本，挂到 fullpay_pending 并登记 fullpay_review，
+    待人工确认后才更新，不自动覆盖。
+    """
+    locked_src = {}
+    for _src in (same_week, prev):
+        if not _src or not _src.get("sections"):
+            continue
+        for _sec in _src["sections"]:
+            for c in _sec["rows"]:
+                if not c.get("fullpay_locked"):
+                    continue
+                _key = (_sec["brand"], c.get("sub") or None)
+                if _key not in locked_src:      # 本周旧文件优先，其次上一周
+                    locked_src[_key] = c
+    fp_review = []
+    for sec in data["sections"]:
+        for r in sec["rows"]:
+            c = locked_src.get((sec["brand"], r.get("sub") or None))
+            if not c:
+                continue
+            grabbed = {f: (r.get(f) or "").strip()
+                       for f in ("fullpay", "fullpay_exclusive")}
+            for fld in ("fullpay", "fullpay_exclusive"):
+                if c.get(fld):
+                    r[fld] = c[fld]
+            r["fullpay_locked"] = True
+            pending = {f: v for f, v in grabbed.items()
+                       if v and v != (c.get(f) or "").strip()}
+            if pending:
+                r["fullpay_pending"] = pending
+                fp_review.append(sec["brand"]
+                                 + (f"·{r.get('sub')}" if r.get("sub") else ""))
+    data["fullpay_review"] = fp_review
+    return fp_review
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--render-only", action="store_true")
@@ -1559,7 +1605,7 @@ def main():
             sec.pop("fingerprint", None)
 
     stamp = now_cn().strftime("%Y-%m-%d %H:%M")   # 真实抓取时刻（内部记录/digest）
-    pub = win["start"]                              # 对外发布口径：本周一 00:00
+    pub = win["monday"]                             # 对外发布口径：本周一 00:00（抓取日）
     pub_stamp = pub.strftime("%Y-%m-%d %H:%M")
     data["checked_at_all"] = f"{pub_stamp} 抓取"
     data["updated"] = f"{pub.month}.{pub.day}"
@@ -2012,6 +2058,9 @@ def main():
                 for fld in ("fullpay", "fullpay_exclusive"):
                     if c.get(fld) and not r.get(fld):
                         r[fld] = c[fld]
+
+    # 人工锁定全款字段保护：锁定版不被覆盖，抓到不同文本挂 pending 待人工确认
+    protect_fullpay(data, SAME_WEEK, PREV)
 
     save_json(data_path, data)
     print(f"JSON  {data_path.relative_to(BASE)}  checked {n_checked} / partial {n_partial} / pending {n_pending}")
